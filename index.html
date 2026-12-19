@@ -73,6 +73,10 @@
       color: #d9d2d6;
     }
     footer small { font-size: inherit; }
+    #music { margin-bottom: 12px; pointer-events: auto; justify-self: center; min-height: 44px; padding: 6px 28px; font: inherit; font-size: .9375rem; letter-spacing: .06em; color: var(--champagne); background: none; border: 1px solid #e2cda68c; border-radius: 999px; cursor: pointer; }
+    #music[hidden] { display: none; }
+    #music:hover { background: #e2cda61f; }
+    #music:focus-visible { outline: 2px solid var(--champagne); outline-offset: 4px; }
   </style>
 </head>
 <body>
@@ -83,6 +87,7 @@
     <p><span>ただいまホームページを準備中です。</span><span>公開まで今しばらくお待ちください。</span></p>
   </main>
   <footer>
+    <button id="music" type="button" hidden>音楽を流す</button>
     <span id="hint" hidden>社名のまわりを指でくるくる回すと、渦が深くなります。</span>
     <small>&copy; 2026 Eternal Company</small>
   </footer>
@@ -237,6 +242,136 @@
       };
       dial.addEventListener('pointerup', release);
       dial.addEventListener('pointercancel', release);
+
+      // 音楽：録音は使わず、その場で音を作る。長い和音と、星のまたたきのような鈴の音
+      const compose = ac => {
+        const CHORDS = [
+          [50, 57, 66, 69, 73, 76],   // レ ラ ファ# ラ ド# ミ
+          [47, 54, 62, 69, 73, 78],
+          [43, 55, 62, 66, 71, 81],
+          [45, 57, 64, 69, 71, 74]
+        ];
+        const BELLS = [74, 76, 78, 81, 83, 86, 88, 90, 93];
+        const BAR = 11;
+        const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+
+        const out = ac.createGain();
+        out.gain.value = 0;
+        const limit = ac.createDynamicsCompressor();
+        limit.threshold.value = -14;
+        limit.ratio.value = 6;
+        out.connect(limit).connect(ac.destination);
+
+        // 広い空間の残響。だんだん小さく、暗く消える
+        const size = Math.floor(ac.sampleRate * 5.5);
+        const hall = ac.createBuffer(2, size, ac.sampleRate);
+        for (let c = 0; c < 2; c++) {
+          const d = hall.getChannelData(c);
+          let soft = 0;
+          for (let i = 0; i < size; i++) {
+            const t = i / size;
+            soft += (Math.random() * 2 - 1 - soft) * (0.5 - 0.42 * t);
+            d[i] = soft * Math.pow(1 - t, 3) * Math.min(1, i / 900);
+          }
+        }
+        const reverb = ac.createConvolver();
+        reverb.buffer = hall;
+        reverb.connect(out);
+
+        const tone = ac.createBiquadFilter();   // 渦が深いほど明るく開く
+        tone.type = 'lowpass';
+        tone.frequency.value = 1100;
+        tone.Q.value = 0.4;
+        const dry = ac.createGain();
+        dry.gain.value = 0.5;
+        tone.connect(dry).connect(out);
+        tone.connect(reverb);
+
+        const voice = (type, freq, from, peak, rise, hold, fall, pan, to) => {
+          const osc = ac.createOscillator();
+          const env = ac.createGain();
+          const side = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain();
+          if (side.pan) side.pan.value = pan;
+          osc.type = type;
+          osc.frequency.value = freq;
+          env.gain.setValueAtTime(0.0001, from);
+          env.gain.linearRampToValueAtTime(peak, from + rise);
+          env.gain.setValueAtTime(peak, from + rise + hold);
+          env.gain.exponentialRampToValueAtTime(0.0001, from + rise + hold + fall);
+          osc.connect(env).connect(side).connect(to);
+          osc.start(from);
+          osc.stop(from + rise + hold + fall + 0.1);
+        };
+
+        let bar = 0, nextBar = ac.currentTime + 0.1, nextBell = ac.currentTime + 4;
+        return {
+          out, tone,
+          // until までの音を予約する
+          plan(until) {
+            while (nextBar < until) {
+              CHORDS[bar % CHORDS.length].forEach((n, i) => {
+                const at = nextBar + i * 0.35;
+                const level = i < 2 ? 0.075 : 0.05;
+                const pan = (i % 2 ? 1 : -1) * i * 0.13;
+                voice('triangle', hz(n) * 1.0015, at, level, 4.5, 3, 7, pan, tone);
+                voice('sine', hz(n) * 0.9985, at, level, 5.5, 2, 7, -pan, tone);
+              });
+              bar++;
+              nextBar += BAR;
+            }
+            while (nextBell < until) {
+              const f = hz(BELLS[Math.floor(Math.random() * BELLS.length)]);
+              const pan = Math.random() * 1.4 - 0.7;
+              const level = 0.02 + Math.random() * 0.025;
+              [0, 0.62, 1.24].forEach((late, i) => {    // こだま
+                const g = level * Math.pow(0.42, i);
+                voice('sine', f, nextBell + late, g, 0.012, 0, 3.6, pan * (i % 2 ? -1 : 1), reverb);
+                voice('sine', f * 2.004, nextBell + late, g * 0.28, 0.008, 0, 1.6, pan, reverb);
+              });
+              nextBell += 1.6 + Math.random() * 3.6;
+            }
+          }
+        };
+      };
+
+      const button = document.getElementById('music');
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (Audio) {
+        const VOLUME = 0.8;
+        let ac = null, song = null, playing = false, timer = 0, sleep = 0;
+        const tick = () => {
+          song.plan(ac.currentTime + 2.5);
+          song.tone.frequency.setTargetAtTime(700 + 1900 * swirl * swirl, ac.currentTime, 0.5);
+        };
+        const fade = (to, seconds) => {
+          const now = ac.currentTime;
+          song.out.gain.cancelScheduledValues(now);
+          song.out.gain.setTargetAtTime(to, now, seconds / 3);
+        };
+        button.hidden = false;
+        button.addEventListener('click', async () => {
+          playing = !playing;
+          button.textContent = playing ? '音楽を止める' : '音楽を流す';
+          clearTimeout(sleep);
+          clearInterval(timer);
+          if (playing) {
+            if (!ac) { ac = new Audio(); song = compose(ac); }
+            await ac.resume();
+            if (!playing) return;
+            fade(VOLUME, 3);
+            tick();
+            timer = setInterval(tick, 500);
+          } else if (song) {
+            fade(0, 1.5);
+            sleep = setTimeout(() => ac.suspend(), 2500);
+          }
+        });
+        // ほかの画面に移ったら止め、戻ったら続ける
+        document.addEventListener('visibilitychange', () => {
+          if (!ac || !playing) return;
+          if (document.hidden) ac.suspend(); else ac.resume();
+        });
+      }
 
       new IntersectionObserver(e => { seen = e[0].isIntersecting; }).observe(canvas);
       const watch = new ResizeObserver(resize);
