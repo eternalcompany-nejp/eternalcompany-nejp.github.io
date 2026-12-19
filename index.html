@@ -243,16 +243,16 @@
       dial.addEventListener('pointerup', release);
       dial.addEventListener('pointercancel', release);
 
-      // 音楽：録音は使わず、その場で音を作る。長い和音と、星のまたたきのような鈴の音
+      // 音楽：録音は使わず、その場で音を作る。低い持続音と暗い和音、遠い歌声のような響き、まばらな鈴の音
       const compose = ac => {
         const CHORDS = [
-          [50, 57, 66, 69, 73, 76],   // レ ラ ファ# ラ ド# ミ
-          [47, 54, 62, 69, 73, 78],
-          [43, 55, 62, 66, 71, 81],
-          [45, 57, 64, 69, 71, 74]
+          [45, 50, 53, 57, 64, 69],   // ラ レ ファ ラ ミ ラ
+          [41, 46, 53, 57, 62, 64],
+          [43, 50, 58, 62, 65, 69],
+          [40, 45, 55, 59, 62, 64]
         ];
-        const BELLS = [74, 76, 78, 81, 83, 86, 88, 90, 93];
-        const BAR = 11;
+        const BELLS = [69, 72, 74, 76, 77, 81, 84];
+        const BAR = 15;
         const hz = n => 440 * Math.pow(2, (n - 69) / 12);
 
         const out = ac.createGain();
@@ -263,14 +263,14 @@
         out.connect(limit).connect(ac.destination);
 
         // 広い空間の残響。だんだん小さく、暗く消える
-        const size = Math.floor(ac.sampleRate * 5.5);
+        const size = Math.floor(ac.sampleRate * 8);
         const hall = ac.createBuffer(2, size, ac.sampleRate);
         for (let c = 0; c < 2; c++) {
           const d = hall.getChannelData(c);
           let soft = 0;
           for (let i = 0; i < size; i++) {
             const t = i / size;
-            soft += (Math.random() * 2 - 1 - soft) * (0.5 - 0.42 * t);
+            soft += (Math.random() * 2 - 1 - soft) * (0.42 - 0.37 * t);
             d[i] = soft * Math.pow(1 - t, 3) * Math.min(1, i / 900);
           }
         }
@@ -278,9 +278,21 @@
         reverb.buffer = hall;
         reverb.connect(out);
 
+        // 「ア」と「オ」の間の響きだけを通し、遠い歌声のように聞かせる
+        const choir = ac.createGain();
+        [[430, 5, 1], [820, 7, 0.7], [2500, 9, 0.12]].forEach(([f, q, g]) => {
+          const band = ac.createBiquadFilter();
+          const amount = ac.createGain();
+          band.type = 'bandpass';
+          band.frequency.value = f;
+          band.Q.value = q;
+          amount.gain.value = g;
+          choir.connect(band).connect(amount).connect(reverb);
+        });
+
         const tone = ac.createBiquadFilter();   // 渦が深いほど明るく開く
         tone.type = 'lowpass';
-        tone.frequency.value = 1100;
+        tone.frequency.value = 900;
         tone.Q.value = 0.4;
         const dry = ac.createGain();
         dry.gain.value = 0.5;
@@ -309,26 +321,34 @@
           // until までの音を予約する
           plan(until) {
             while (nextBar < until) {
+              // 地を這う持続音。わずかにずらした2音がゆっくりうねる
+              [[38, 0], [38, 0.13], [50, 0.21]].forEach(([n, off], i) => {
+                voice(i < 2 ? 'sine' : 'triangle', hz(n) + off, nextBar, i < 2 ? 0.1 : 0.045, 6, BAR - 5, 8, 0, tone);
+              });
               CHORDS[bar % CHORDS.length].forEach((n, i) => {
-                const at = nextBar + i * 0.35;
-                const level = i < 2 ? 0.075 : 0.05;
-                const pan = (i % 2 ? 1 : -1) * i * 0.13;
-                voice('triangle', hz(n) * 1.0015, at, level, 4.5, 3, 7, pan, tone);
-                voice('sine', hz(n) * 0.9985, at, level, 5.5, 2, 7, -pan, tone);
+                const at = nextBar + i * 0.6;
+                const level = i < 2 ? 0.07 : 0.042;
+                const pan = (i % 2 ? 1 : -1) * i * 0.15;
+                voice('triangle', hz(n) * 1.002, at, level, 6, 4, 9, pan, tone);
+                voice('sine', hz(n) * 0.998, at, level, 7, 3, 9, -pan, tone);
+                if (i > 1) {
+                  voice('sawtooth', hz(n) * 1.003, at + 2, 0.05, 6, 2, 8, pan, choir);
+                  voice('sawtooth', hz(n) * 0.997, at + 2.4, 0.05, 6, 2, 8, -pan, choir);
+                }
               });
               bar++;
               nextBar += BAR;
             }
             while (nextBell < until) {
               const f = hz(BELLS[Math.floor(Math.random() * BELLS.length)]);
-              const pan = Math.random() * 1.4 - 0.7;
-              const level = 0.02 + Math.random() * 0.025;
-              [0, 0.62, 1.24].forEach((late, i) => {    // こだま
-                const g = level * Math.pow(0.42, i);
-                voice('sine', f, nextBell + late, g, 0.012, 0, 3.6, pan * (i % 2 ? -1 : 1), reverb);
-                voice('sine', f * 2.004, nextBell + late, g * 0.28, 0.008, 0, 1.6, pan, reverb);
+              const pan = Math.random() * 1.6 - 0.8;
+              const level = 0.022 + Math.random() * 0.022;
+              [0, 0.95, 1.9, 2.85].forEach((late, i) => {   // 遠ざかるこだま
+                const g = level * Math.pow(0.5, i);
+                voice('sine', f, nextBell + late, g, 0.03, 0, 5.5, pan * (i % 2 ? -1 : 1), reverb);
+                voice('sine', f * 2.76, nextBell + late, g * 0.1, 0.01, 0, 1.8, pan, reverb);
               });
-              nextBell += 1.6 + Math.random() * 3.6;
+              nextBell += 3.5 + Math.random() * 5;
             }
           }
         };
@@ -337,11 +357,11 @@
       const button = document.getElementById('music');
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (Audio) {
-        const VOLUME = 0.8;
+        const VOLUME = 0.62;
         let ac = null, song = null, playing = false, timer = 0, sleep = 0;
         const tick = () => {
           song.plan(ac.currentTime + 2.5);
-          song.tone.frequency.setTargetAtTime(700 + 1900 * swirl * swirl, ac.currentTime, 0.5);
+          song.tone.frequency.setTargetAtTime(480 + 1500 * swirl * swirl, ac.currentTime, 0.5);
         };
         const fade = (to, seconds) => {
           const now = ac.currentTime;
