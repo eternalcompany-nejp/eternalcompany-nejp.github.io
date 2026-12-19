@@ -146,24 +146,37 @@
 
       // 先頭がいちばん内側。尾は外へ開いていくので、社名にはかからない
       const draw = () => {
-        const length = trail + swirl * 2.3;
-        const open = 0.1 + swirl * 0.38;
+        const length = trail + swirl * 5;
+        const open = 0.1 + swirl * 0.2;
         const steps = Math.max(2, Math.ceil(length / 0.04));
         ctx.clearRect(0, 0, w, h);
+        const far = Math.hypot(w, h);   // ここより外は画面に入らない
         ctx.lineCap = ctx.lineJoin = 'round';
         for (const s of stars) {
           const head = s.a + turn;
-          const r = inner + Math.pow(s.r, 1 + swirl * 1.3) * (reach - inner);
+          const r = inner + Math.pow(s.r, 1 + swirl * 2) * (reach - inner);
           ctx.beginPath();
           for (let i = 0; i <= steps; i++) {
             const u = length * i / steps;
             const d = r * Math.exp(open * u);
             ctx.lineTo(cx + Math.cos(head + u) * d, cy + Math.sin(head + u) * d);
+            if (d > far) break;
           }
           ctx.strokeStyle = s.c;
           ctx.globalAlpha = s.o;
           ctx.lineWidth = s.w;
           ctx.stroke();
+        }
+        // 中心に近い線ほど闇に沈ませ、吸い込まれる奥行きを出す
+        if (swirl > 0.01) {
+          const depth = ctx.createRadialGradient(cx, cy, inner, cx, cy, inner * 1.9);
+          depth.addColorStop(0, `rgba(0,0,0,${0.9 * swirl})`);
+          depth.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.globalAlpha = 1;
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.fillStyle = depth;
+          ctx.fillRect(0, 0, w, h);
+          ctx.globalCompositeOperation = 'source-over';
         }
       };
 
@@ -183,8 +196,8 @@
           } else if (now - grip.at > 60) {
             speed *= Math.exp(-dt / 80);  // 指を止めたら勢いも止める
           }
-          const goal = Math.min(Math.abs(speed) / 0.006, 1);
-          swirl += (goal - swirl) * (1 - Math.exp(-dt / (goal > swirl ? 220 : 1300)));
+          const goal = Math.min(Math.abs(speed) / 0.005, 1);
+          swirl += (goal - swirl) * (1 - Math.exp(-dt / (goal > swirl ? 260 : 1700)));
           draw();
         }
         requestAnimationFrame(frame);
