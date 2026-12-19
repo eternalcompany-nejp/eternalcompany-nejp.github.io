@@ -83,7 +83,7 @@
     <p><span>ただいまホームページを準備中です。</span><span>公開まで今しばらくお待ちください。</span></p>
   </main>
   <footer>
-    <span id="hint" hidden>社名のまわりを指でくるくる回すと、星が渦を巻きます。</span>
+    <span id="hint" hidden>社名のまわりを指でくるくる回すと、渦が深くなります。</span>
     <small>&copy; 2026 Eternal Company</small>
   </footer>
 
@@ -99,6 +99,8 @@
       const still = matchMedia('(prefers-reduced-motion: reduce)');
       const FULL = Math.PI * 2;
       const TRAIL = 1.5;            // ふだんの軌跡の長さ(ラジアン)
+      const REST = 0.6;             // 触っていないときの渦の深さ 0〜1
+      const DRIFT = 0.0001;         // 触っていないときの回る速さ（約1分で1周）
       const COUNT = 210;
       const colors = ['#f1eee9', '#f1eee9', '#cfd5ea', '#e2cda6', '#c9a66b'];
 
@@ -121,7 +123,7 @@
       let w, h, cx, cy, inner, reach, seen = true;
       let turn = 0;                 // 回した角度
       let speed = 0;                // 回る速さ(ラジアン/ミリ秒)
-      let swirl = 0;                // 渦の強さ 0〜1
+      let swirl = still.matches ? REST : 0;  // 渦の深さ 0〜1
       let trail = still.matches ? TRAIL : 0.004;
       let start = null, last = 0, grip = null;
 
@@ -189,14 +191,14 @@
           const p = Math.min((now - start) / 7000, 1);
           const shown = 1 - Math.pow(1 - p, 4);
           trail = 0.004 + TRAIL * shown;
-          turn -= dt * 0.00003;     // 北の空は反時計回り
+          turn -= dt * DRIFT;       // 北の空は反時計回り
           if (grip === null) {
             turn += speed * dt;
             speed *= Math.exp(-dt / 1100);
           } else if (now - grip.at > 60) {
             speed *= Math.exp(-dt / 80);  // 指を止めたら勢いも止める
           }
-          const goal = Math.min(Math.abs(speed) / 0.005, 1);
+          const goal = Math.max(REST, Math.min(Math.abs(speed) / 0.005, 1));
           swirl += (goal - swirl) * (1 - Math.exp(-dt / (goal > swirl ? 260 : 1700)));
           draw();
         }
@@ -242,7 +244,7 @@
       watch.observe(title);         // 書体の読み込みで社名の大きさが変わったとき
       resize();
       requestAnimationFrame(frame);
-      still.addEventListener('change', () => { start = null; trail = TRAIL; draw(); requestAnimationFrame(frame); });
+      still.addEventListener('change', () => { start = null; trail = TRAIL; swirl = REST; draw(); requestAnimationFrame(frame); });
     })();
   </script>
 </body>
