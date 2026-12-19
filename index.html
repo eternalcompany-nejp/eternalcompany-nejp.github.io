@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Eternal Company | ホームページ準備中</title>
-  <meta name="description" content="Eternal Companyのホームページは、ただいま準備中です。">
+  <title>Eternal Company | 住まいのトータルサポート</title>
+  <meta name="description" content="Eternal Companyのホームページです。住まいの修理やリフォームなど、建物の工事のご相談と、採用のお問い合わせをメールでお受けします。">
   <meta name="theme-color" content="#0b1133">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,39 +15,61 @@
       --sapphire: #172052;
       --plum: #32284f;
       --ember: #5a4152;
+      --dawn: #f3e4df;
       --platinum: #f1eee9;
       --champagne: #e2cda6;
+      --side: clamp(24px, 8vw, 128px);
+      --gap: clamp(96px, 14vw, 184px);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
     body {
+      overflow-x: hidden;
+      color: var(--platinum);
+      background: var(--plum);
+      font-family: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+      font-size: clamp(1rem, 1.15vw, 1.125rem);
+      line-height: 2.1;
+      line-break: strict;
+      word-break: auto-phrase;
+      text-wrap: pretty;
+    }
+    a { color: inherit; text-underline-offset: .4em; text-decoration-thickness: 1px; }
+    a:focus-visible { outline: 2px solid currentColor; outline-offset: 6px; }
+    .phrase { display: inline-block; }
+
+    .hero {
+      position: relative;
       min-height: 100vh;
       min-height: 100svh;
       display: flex;
       flex-direction: column;
-      position: relative;
-      overflow-x: hidden;
+      align-items: center;
       text-align: center;
-      color: var(--platinum);
-      background: var(--midnight) linear-gradient(var(--midnight) 0%, var(--sapphire) 48%, var(--plum) 80%, var(--ember) 100%);
-      font-family: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+      background: linear-gradient(var(--midnight), var(--sapphire));
     }
     #sky {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
-      -webkit-mask-image: linear-gradient(#000 50%, transparent 78%);
-      mask-image: linear-gradient(#000 50%, transparent 78%);
+      -webkit-mask-image: linear-gradient(#000 50%, transparent 82%);
+      mask-image: linear-gradient(#000 50%, transparent 82%);
     }
-    #dial { position: absolute; border-radius: 50%; touch-action: none; cursor: grab; }
-    #dial:active { cursor: grabbing; }
-    main, footer { position: relative; pointer-events: none; padding-inline: 24px; }
-    main {
-      flex: 1;
+    .hero > #dial { position: absolute; border-radius: 50%; pointer-events: auto; touch-action: none; cursor: grab; }
+    .hero > #dial:active { cursor: grabbing; }
+    .hero > :not(canvas) { position: relative; pointer-events: none; }
+    nav {
+      width: 100%;
+      padding: calc(14px + env(safe-area-inset-top)) 16px 0;
       display: flex;
-      flex-direction: column;
-      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      column-gap: clamp(16px, 4vw, 56px);
+      font-size: clamp(.8125rem, 1.1vw, 1rem);
     }
+    nav a { pointer-events: auto; padding-block: 8px; text-decoration: none; text-shadow: 0 0 8px var(--midnight), 0 0 4px var(--midnight); }
+    nav a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
     h1 {
       margin-block: auto;
       font-family: "Italiana", "Didot", "Bodoni MT", serif;
@@ -57,23 +79,66 @@
       color: var(--champagne);
     }
     h1 span { display: block; }
-    main p {
-      font-size: clamp(.9375rem, 1.2vw, 1.125rem);
-      line-height: 2.1;
-      letter-spacing: .08em;
+    .lead { padding-inline: 24px; font-size: clamp(1.375rem, 2.4vw, 2.125rem); line-height: 1.8; letter-spacing: .06em; }
+    #hint { padding: 12px 24px 32px; font-size: .8125rem; color: #d3cfdc; }
+
+    .night { background: linear-gradient(var(--sapphire), var(--plum)); }
+    section { padding: var(--gap) var(--side) 0; }
+    .inner { max-width: 1120px; margin-inline: auto; }
+    h2 {
+      font-weight: 400;
+      font-size: clamp(1.75rem, 3.6vw, 3rem);
+      line-height: 1.6;
+      letter-spacing: .04em;
     }
-    main p span { display: inline-block; }
-    footer {
-      display: grid;
-      gap: 2px;
-      padding-top: clamp(24px, 4vh, 44px);
-      padding-bottom: calc(24px + env(safe-area-inset-bottom));
-      font-size: .8125rem;
-      line-height: 1.8;
-      color: #d9d2d6;
+    .night h2 { color: var(--champagne); }
+    .split { display: grid; gap: 32px clamp(48px, 8vw, 128px); }
+    .about p { word-break: normal; }
+    .ground .mail { margin-top: 28px; font-size: clamp(1.125rem, 3vw, 2rem); line-height: 1.6; }
+    .ground .mail a { display: inline-block; padding: 8px 0; color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .3em; }
+    .ground .mail a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    #service h3, #recruit h3 { margin-bottom: 8px; }
+    .about p + p { margin-top: 1.4em; }
+    h3 { font-weight: 400; font-size: clamp(1.25rem, 2vw, 1.625rem); line-height: 1.8; }
+    dl > div { display: grid; grid-template-columns: 6em 1fr; gap: 16px; padding-block: 10px; }
+    dt { color: var(--champagne); }
+
+    /* 朝の地平線 */
+    .dawn {
+      position: relative;
+      overflow: hidden;
+      padding: clamp(160px, 22vw, 300px) 0 0;
+      background: linear-gradient(var(--plum), var(--ember) 300px);
     }
-    footer small { font-size: inherit; }
-    #music { margin-bottom: 12px; pointer-events: auto; justify-self: center; min-height: 44px; padding: 6px 28px; font: inherit; font-size: .9375rem; letter-spacing: .06em; color: var(--champagne); background: none; border: 1px solid #e2cda68c; border-radius: 999px; cursor: pointer; }
+    .ground {
+      position: relative;
+      color: var(--sapphire);
+      text-align: center;
+      padding: clamp(88px, 11vw, 150px) var(--side) calc(28px + env(safe-area-inset-bottom));
+    }
+    .ground::before {
+      content: "";
+      position: absolute;
+      z-index: 0;
+      top: 0;
+      left: 50%;
+      width: max(240vw, 1500px);
+      aspect-ratio: 1;
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background: var(--dawn);
+      box-shadow: 0 0 2px 1px #fff3dc, 0 0 clamp(36px, 5vw, 70px) clamp(4px, 1vw, 14px) #e9b99a99, 0 0 clamp(96px, 14vw, 200px) clamp(8px, 4vw, 60px) #c98f8a66;
+    }
+    .ground > * { position: relative; }
+    .ground .contact { max-width: 30em; margin: 28px auto 0; }
+    footer { margin-top: clamp(80px, 10vw, 140px); font-size: .8125rem; }
+
+
+    @media (min-width: 820px) {
+      .split { grid-template-columns: 5fr 7fr; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    #music { margin-top: 20px; pointer-events: auto; justify-self: center; min-height: 44px; padding: 6px 28px; font: inherit; font-size: .9375rem; letter-spacing: .06em; color: var(--champagne); background: none; border: 1px solid #e2cda68c; border-radius: 999px; cursor: pointer; }
     #music[hidden] { display: none; }
     #music:hover { background: #e2cda61f; }
     #music:focus-visible { outline: 2px solid var(--champagne); outline-offset: 4px; }
@@ -88,27 +153,84 @@
     #gate #quiet { padding: 0 16px; font-size: .875rem; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .45em; }
     #gate button:focus-visible { outline: 2px solid var(--champagne); outline-offset: 4px; }
     .waiting #dial { pointer-events: none; }
-    .waiting main p, .waiting footer { opacity: 0; visibility: hidden; }
-    .opening main p, .opening footer { transition: opacity 1.8s ease 1s; }
+    .waiting nav, .waiting .lead, .waiting #music, .waiting #hint { opacity: 0; visibility: hidden; }
+    .opening nav, .opening .lead, .opening #music, .opening #hint { transition: opacity 1.8s ease 1s; }
+    .waiting body > main { display: none; }
   </style>
   <script>if (!location.hash) document.documentElement.classList.add('waiting');</script>
 </head>
 <body>
-  <canvas id="sky" aria-hidden="true"></canvas>
-  <div id="dial" aria-hidden="true"></div>
-  <div id="gate">
-    <button id="enter" type="button">はじめる</button>
-    <button id="quiet" type="button">音なしで見る</button>
-  </div>
-  <main>
+  <header class="hero">
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <div id="dial" aria-hidden="true"></div>
+    <div id="gate">
+      <button id="enter" type="button">はじめる</button>
+      <button id="quiet" type="button">音なしで見る</button>
+    </div>
+    <nav aria-label="ページ内の案内">
+      <a href="#about">私たちについて</a>
+      <a href="#service">事業内容</a>
+      <a href="#recruit">採用について</a>
+      <a href="#contact">お問い合わせ</a>
+    </nav>
     <h1><span>Eternal</span> <span>Company</span></h1>
-    <p><span>ただいまホームページを準備中です。</span><span>公開まで今しばらくお待ちください。</span></p>
-  </main>
-  <footer>
+    <p class="lead"><span class="phrase">変わらないものを、</span><span class="phrase">まんなかに。</span></p>
     <button id="music" type="button" hidden>音楽を止める</button>
-    <span id="hint" hidden>社名のまわりを指でくるくる回すと、渦が深くなります。</span>
-    <small>&copy; 2026 Eternal Company</small>
-  </footer>
+    <p id="hint" hidden>社名のまわりを指でくるくる回すと、渦が深くなります。</p>
+  </header>
+
+  <main>
+    <div class="night">
+      <section id="about">
+        <div class="inner split about">
+          <h2><span class="phrase">めぐる時代の、</span><br><span class="phrase">動かない星に。</span></h2>
+          <div>
+            <p>夜空の星は、ひと晩かけて大きくめぐります。そのなかで北極星だけは、ほとんど場所を変えません。昔の旅人は、この星を頼りに道を選びました。</p>
+            <p>住まいは、長い年月をともにするものです。だからこそ私たちは、時がたっても頼りにしていただける会社でありたいと考えています。</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="service">
+        <div class="inner split">
+          <h2>事業内容</h2>
+          <div>
+            <h3><span class="phrase">住まいの</span><span class="phrase">トータルサポート</span></h3>
+            <p>修理やリフォームなど、建物の工事のご相談をお受けします。何から決めればよいかわからない段階でも、ご相談ください。</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="recruit">
+        <div class="inner split">
+          <h2><span class="phrase">長く残るものを、</span><br><span class="phrase">一緒に。</span></h2>
+          <div>
+            <h3>採用について</h3>
+            <p>建設の仕事に関心のある方は、メールでお問い合わせください。仕事の内容や募集の状況をご説明します。</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="company">
+        <div class="inner split">
+          <h2>会社概要</h2>
+          <dl>
+            <div><dt>会社名</dt><dd>Eternal Company</dd></div>
+            <div><dt>事業内容</dt><dd>住まいの修理、リフォーム</dd></div>
+          </dl>
+        </div>
+      </section>
+    </div>
+
+    <div class="dawn">
+      <div class="ground" id="contact">
+        <h2>お問い合わせ</h2>
+        <p class="contact"><span class="phrase">工事のご相談、</span><span class="phrase">採用のお問い合わせは、</span><span class="phrase">メールでお受けします。</span></p>
+        <p class="mail"><a href="mailto:eternalcompany.info@gmail.com">eternalcompany<wbr>.info<wbr>@gmail.com</a></p>
+        <footer><small style="font-size:inherit">&copy; 2026 Eternal Company</small></footer>
+      </div>
+    </div>
+  </main>
 
   <script>
     (() => {
