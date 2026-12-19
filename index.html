@@ -77,11 +77,29 @@
     #music[hidden] { display: none; }
     #music:hover { background: #e2cda61f; }
     #music:focus-visible { outline: 2px solid var(--champagne); outline-offset: 4px; }
+
+    /* 入口の画面 */
+    #gate { display: none; position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(11vh + env(safe-area-inset-bottom)); pointer-events: auto; justify-items: center; gap: 14px; transition: opacity .6s; }
+    .waiting #gate, .opening #gate { display: grid; }
+    .opening #gate { opacity: 0; pointer-events: none; }
+    #gate button { min-height: 44px; font: inherit; color: var(--platinum); background: none; border: 0; cursor: pointer; }
+    #gate #enter { min-height: 56px; padding: 8px 52px; font-size: 1.125rem; letter-spacing: .14em; text-indent: .14em; color: var(--champagne); border: 1px solid var(--champagne); border-radius: 999px; }
+    #gate #enter:hover { background: #e2cda61f; }
+    #gate #quiet { padding: 0 16px; font-size: .875rem; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .45em; }
+    #gate button:focus-visible { outline: 2px solid var(--champagne); outline-offset: 4px; }
+    .waiting #dial { pointer-events: none; }
+    .waiting main p, .waiting footer { opacity: 0; visibility: hidden; }
+    .opening main p, .opening footer { transition: opacity 1.8s ease 1s; }
   </style>
+  <script>if (!location.hash) document.documentElement.classList.add('waiting');</script>
 </head>
 <body>
   <canvas id="sky" aria-hidden="true"></canvas>
   <div id="dial" aria-hidden="true"></div>
+  <div id="gate">
+    <button id="enter" type="button">はじめる</button>
+    <button id="quiet" type="button">音なしで見る</button>
+  </div>
   <main>
     <h1><span>Eternal</span> <span>Company</span></h1>
     <p><span>ただいまホームページを準備中です。</span><span>公開まで今しばらくお待ちください。</span></p>
@@ -100,6 +118,10 @@
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       document.getElementById('hint').hidden = false;
+
+      const root = document.documentElement.classList;
+      let waiting = root.contains('waiting');   // 入口の画面を出しているあいだ
+      let startMusic = () => {};
 
       const still = matchMedia('(prefers-reduced-motion: reduce)');
       const FULL = Math.PI * 2;
@@ -129,7 +151,7 @@
       let turn = 0;                 // 回した角度
       let speed = 0;                // 回る速さ(ラジアン/ミリ秒)
       let swirl = still.matches ? REST : 0;  // 渦の深さ 0〜1
-      let trail = still.matches ? TRAIL : 0.004;
+      let trail = still.matches ? TRAIL : 0.03;
       let start = null, last = 0, grip = null;
 
       // 社名を中心に、線が文字に触れない大きさから描く
@@ -189,13 +211,14 @@
 
       const frame = now => {
         if (still.matches) return;
-        if (start === null) { start = now; last = now; }
+        if (start === null || waiting) start = now;
+        if (!last) last = now;
         const dt = Math.min(now - last, 50);
         last = now;
         if (seen) {
           const p = Math.min((now - start) / 7000, 1);
           const shown = 1 - Math.pow(1 - p, 4);
-          trail = 0.004 + TRAIL * shown;
+          trail = 0.03 + TRAIL * shown;
           turn -= dt * DRIFT;       // 北の空は反時計回り
           if (grip === null) {
             turn += speed * dt;
@@ -203,7 +226,7 @@
           } else if (now - grip.at > 60) {
             speed *= Math.exp(-dt / 80);  // 指を止めたら勢いも止める
           }
-          const goal = Math.max(REST, Math.min(Math.abs(speed) / 0.005, 1));
+          const goal = waiting ? 0 : Math.max(REST, Math.min(Math.abs(speed) / 0.005, 1));
           swirl += (goal - swirl) * (1 - Math.exp(-dt / (goal > swirl ? 260 : 1700)));
           draw();
         }
@@ -242,6 +265,8 @@
       };
       dial.addEventListener('pointerup', release);
       dial.addEventListener('pointercancel', release);
+
+      const WAIT = 1.5;             // 触れてから音楽が始まるまでの秒数
 
       // 音楽：録音は使わず、その場で音を作る。低い持続音と暗い和音、遠い歌声のような響き、まばらな鈴の音
       const compose = ac => {
@@ -335,25 +360,26 @@
           osc.stop(from + rise + hold + fall + 0.1);
         };
 
-        let bar = 0, nextBar = ac.currentTime + 0.1, nextBell = ac.currentTime + 4;
+        let bar = 0, nextBar = ac.currentTime + WAIT, nextBell = ac.currentTime + WAIT;
         return {
           out, tone, choir,
           // until までの音を予約する
           plan(until) {
             while (nextBar < until) {
+              const ease = bar ? 1 : 0.15;   // 出だしだけは早く立ち上げる
               // 地を這う持続音。わずかにずらした2音がゆっくりうねる
               [[38, 0], [38, 0.13], [50, 0.21]].forEach(([n, off], i) => {
-                voice(i < 2 ? 'sine' : 'triangle', hz(n) + off, nextBar, i < 2 ? 0.1 : 0.045, 6, BAR - 5, 8, 0, tone);
+                voice(i < 2 ? 'sine' : 'triangle', hz(n) + off, nextBar, i < 2 ? 0.1 : 0.045, 6 * ease, BAR - 5, 8, 0, tone);
               });
               CHORDS[bar % CHORDS.length].forEach((n, i) => {
-                const at = nextBar + i * 0.6;
+                const at = nextBar + i * 0.6 * ease;
                 const level = i < 2 ? 0.07 : 0.042;
                 const pan = (i % 2 ? 1 : -1) * i * 0.15;
-                voice('triangle', hz(n) * 1.002, at, level, 6, 4, 9, pan, tone);
-                voice('sine', hz(n) * 0.998, at, level, 7, 3, 9, -pan, tone);
+                voice('triangle', hz(n) * 1.002, at, level, 6 * ease, 4, 9, pan, tone);
+                voice('sine', hz(n) * 0.998, at, level, 7 * ease, 3, 9, -pan, tone);
                 if (i > 1) {
-                  voice('sawtooth', hz(n) * 1.003, at + 2, 0.05, 6, 2, 8, pan, choir);
-                  voice('sawtooth', hz(n) * 0.997, at + 2.4, 0.05, 6, 2, 8, -pan, choir);
+                  voice('sawtooth', hz(n) * 1.003, at + 2 * ease, 0.05, 6 * ease, 2, 8, pan, choir);
+                  voice('sawtooth', hz(n) * 0.997, at + 2.4 * ease, 0.05, 6 * ease, 2, 8, -pan, choir);
                 }
               });
               // 高い声の旋律
@@ -383,19 +409,19 @@
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (Audio) {
         const VOLUME = 0.62;
-        let ac = null, song = null, playing = true, timer = 0, sleep = 0;
+        let ac = null, song = null, playing = !waiting, timer = 0, sleep = 0;
         const tick = () => {
           song.plan(ac.currentTime + 2.5);
           song.tone.frequency.setTargetAtTime(480 + 1500 * swirl * swirl, ac.currentTime, 0.5);
         };
-        const fade = (to, seconds) => {
+        const fade = (to, seconds, wait = 0) => {
           const now = ac.currentTime;
           song.out.gain.cancelScheduledValues(now);
-          song.out.gain.setTargetAtTime(to, now, seconds / 3);
+          song.out.gain.setTargetAtTime(to, now + wait, seconds / 3);
         };
         const run = () => {
           if (!playing || timer || ac.state !== 'running') return;
-          fade(VOLUME, 3);
+          fade(VOLUME, 0.6, WAIT);
           tick();
           timer = setInterval(tick, 500);
         };
@@ -424,7 +450,8 @@
             sleep = setTimeout(() => ac.suspend(), 2500);
           }
         });
-        // 開いたときに鳴らす。ブラウザに止められたら、最初に画面へ触れたときに鳴らす
+        startMusic = on => { playing = on; label(); play(); };
+        // 入口を通らずに開いたとき用。止められたら、最初に画面へ触れたときに鳴らす
         play();
         for (const type of ['pointerup', 'touchend', 'click', 'keydown']) {
           document.addEventListener(type, e => {
@@ -437,6 +464,18 @@
           if (!document.hidden) play(); else if (ac) ac.suspend();
         });
       }
+
+      const open = sound => {
+        if (!waiting) return;
+        waiting = false;
+        root.replace('waiting', 'opening');
+        startMusic(sound);
+        button.focus({ preventScroll: true });
+        setTimeout(() => { document.getElementById('gate').remove(); }, 700);
+        setTimeout(() => root.remove('opening'), 3200);
+      };
+      document.getElementById('enter').addEventListener('click', () => open(true));
+      document.getElementById('quiet').addEventListener('click', () => open(false));
 
       new IntersectionObserver(e => { seen = e[0].isIntersecting; }).observe(canvas);
       const watch = new ResizeObserver(resize);
