@@ -87,7 +87,7 @@
     <p><span>ただいまホームページを準備中です。</span><span>公開まで今しばらくお待ちください。</span></p>
   </main>
   <footer>
-    <button id="music" type="button" hidden>音楽を流す</button>
+    <button id="music" type="button" hidden>音楽を止める</button>
     <span id="hint" hidden>社名のまわりを指でくるくる回すと、渦が深くなります。</span>
     <small>&copy; 2026 Eternal Company</small>
   </footer>
@@ -252,6 +252,7 @@
           [40, 45, 55, 59, 62, 64]
         ];
         const BELLS = [69, 72, 74, 76, 77, 81, 84];
+        const LEAD = [69, 69, 74, 69];
         const BAR = 15;
         const hz = n => 440 * Math.pow(2, (n - 69) / 12);
 
@@ -278,24 +279,42 @@
         reverb.buffer = hall;
         reverb.connect(out);
 
-        // 「ア」と「オ」の間の響きだけを通し、遠い歌声のように聞かせる
+        // 口の形にあたる響きだけを通して、歌声のように聞かせる。「オ」と「ア」の間をゆっくり行き来する
         const choir = ac.createGain();
-        [[430, 5, 1], [820, 7, 0.7], [2500, 9, 0.12]].forEach(([f, q, g]) => {
+        choir.gain.value = 4.2;
+        const near = ac.createGain();
+        near.gain.value = 0.3;
+        near.connect(out);
+        const mouth = ac.createOscillator();
+        mouth.frequency.value = 0.07;
+        mouth.start();
+        [[520, 130, 5, 1], [930, 170, 7, 0.8], [2600, 120, 9, 0.2]].forEach(([f, move, q, g]) => {
           const band = ac.createBiquadFilter();
           const amount = ac.createGain();
+          const shape = ac.createGain();
           band.type = 'bandpass';
           band.frequency.value = f;
           band.Q.value = q;
+          shape.gain.value = move;
+          mouth.connect(shape).connect(band.frequency);
           amount.gain.value = g;
           choir.connect(band).connect(amount).connect(reverb);
+          amount.connect(near);
         });
+        // 声の揺れ
+        const sway = ac.createOscillator();
+        const swayDepth = ac.createGain();
+        sway.frequency.value = 4.7;
+        swayDepth.gain.value = 9;
+        sway.connect(swayDepth);
+        sway.start();
 
         const tone = ac.createBiquadFilter();   // 渦が深いほど明るく開く
         tone.type = 'lowpass';
         tone.frequency.value = 900;
         tone.Q.value = 0.4;
         const dry = ac.createGain();
-        dry.gain.value = 0.5;
+        dry.gain.value = 0.38;
         tone.connect(dry).connect(out);
         tone.connect(reverb);
 
@@ -306,6 +325,7 @@
           if (side.pan) side.pan.value = pan;
           osc.type = type;
           osc.frequency.value = freq;
+          if (to === choir) swayDepth.connect(osc.detune);
           env.gain.setValueAtTime(0.0001, from);
           env.gain.linearRampToValueAtTime(peak, from + rise);
           env.gain.setValueAtTime(peak, from + rise + hold);
@@ -317,7 +337,7 @@
 
         let bar = 0, nextBar = ac.currentTime + 0.1, nextBell = ac.currentTime + 4;
         return {
-          out, tone,
+          out, tone, choir,
           // until までの音を予約する
           plan(until) {
             while (nextBar < until) {
@@ -335,6 +355,11 @@
                   voice('sawtooth', hz(n) * 1.003, at + 2, 0.05, 6, 2, 8, pan, choir);
                   voice('sawtooth', hz(n) * 0.997, at + 2.4, 0.05, 6, 2, 8, -pan, choir);
                 }
+              });
+              // 高い声の旋律
+              [LEAD[bar % LEAD.length], LEAD[bar % LEAD.length] + (bar % 2 ? -2 : 3)].forEach((n, i) => {
+                voice('sawtooth', hz(n) * 1.002, nextBar + 3 + i * 6, 0.045, 2.5, 2, 5, i ? 0.25 : -0.25, choir);
+                voice('sawtooth', hz(n) * 0.998, nextBar + 3.1 + i * 6, 0.045, 2.8, 2, 5, i ? -0.1 : 0.1, choir);
               });
               bar++;
               nextBar += BAR;
@@ -358,7 +383,7 @@
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (Audio) {
         const VOLUME = 0.62;
-        let ac = null, song = null, playing = false, timer = 0, sleep = 0;
+        let ac = null, song = null, playing = true, timer = 0, sleep = 0;
         const tick = () => {
           song.plan(ac.currentTime + 2.5);
           song.tone.frequency.setTargetAtTime(480 + 1500 * swirl * swirl, ac.currentTime, 0.5);
@@ -368,28 +393,48 @@
           song.out.gain.cancelScheduledValues(now);
           song.out.gain.setTargetAtTime(to, now, seconds / 3);
         };
+        const run = () => {
+          if (!playing || timer || ac.state !== 'running') return;
+          fade(VOLUME, 3);
+          tick();
+          timer = setInterval(tick, 500);
+        };
+        const play = () => {
+          if (!playing || document.hidden) return;
+          if (!ac) {
+            ac = new Audio();
+            song = compose(ac);
+            ac.addEventListener('statechange', run);
+          }
+          if (ac.state === 'running') run();
+          else ac.resume().catch(() => {});
+        };
+        const label = () => { button.textContent = playing ? '音楽を止める' : '音楽を流す'; };
+        label();
         button.hidden = false;
-        button.addEventListener('click', async () => {
+        button.addEventListener('click', () => {
           playing = !playing;
-          button.textContent = playing ? '音楽を止める' : '音楽を流す';
+          label();
           clearTimeout(sleep);
+          if (playing) return play();
           clearInterval(timer);
-          if (playing) {
-            if (!ac) { ac = new Audio(); song = compose(ac); }
-            await ac.resume();
-            if (!playing) return;
-            fade(VOLUME, 3);
-            tick();
-            timer = setInterval(tick, 500);
-          } else if (song) {
+          timer = 0;
+          if (ac) {
             fade(0, 1.5);
             sleep = setTimeout(() => ac.suspend(), 2500);
           }
         });
+        // 開いたときに鳴らす。ブラウザに止められたら、最初に画面へ触れたときに鳴らす
+        play();
+        for (const type of ['pointerup', 'touchend', 'click', 'keydown']) {
+          document.addEventListener(type, e => {
+            if (!button.contains(e.target) && (!ac || ac.state !== 'running')) play();
+          }, true);
+        }
         // ほかの画面に移ったら止め、戻ったら続ける
         document.addEventListener('visibilitychange', () => {
-          if (!ac || !playing) return;
-          if (document.hidden) ac.suspend(); else ac.resume();
+          if (!playing) return;
+          if (!document.hidden) play(); else if (ac) ac.suspend();
         });
       }
 
