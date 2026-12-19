@@ -22,7 +22,6 @@
       --gap: clamp(96px, 14vw, 184px);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
     body {
       overflow-x: hidden;
       color: var(--platinum);
@@ -137,7 +136,6 @@
     @media (min-width: 820px) {
       .split { grid-template-columns: 5fr 7fr; }
     }
-    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
     #music { margin-top: 20px; pointer-events: auto; justify-self: center; min-height: 44px; padding: 6px 28px; font: inherit; font-size: .9375rem; letter-spacing: .06em; color: var(--champagne); background: none; border: 1px solid #e2cda68c; border-radius: 999px; cursor: pointer; }
     #music[hidden] { display: none; }
     #music:hover { background: #e2cda61f; }
@@ -155,9 +153,61 @@
     .waiting #dial { pointer-events: none; }
     .waiting nav, .waiting .lead, .waiting #music, .waiting #hint { opacity: 0; visibility: hidden; }
     .opening nav, .opening .lead, .opening #music, .opening #hint { transition: opacity 1.8s ease 1s; }
-    .waiting body > main { display: none; }
+
+    /* 画面の切り替え。data-page は開いている画面の名前 */
+    .mark, .onward { display: none; }
+    section, .ground { scroll-margin-top: 100vh; }
+    h1:focus, h2:focus { outline: none; }
+    [data-page=top] main { display: none; }
+    [data-page=about] [data-screen]:not([data-screen=about]),
+    [data-page=service] [data-screen]:not([data-screen=service]),
+    [data-page=recruit] [data-screen]:not([data-screen=recruit]),
+    [data-page=contact] [data-screen]:not([data-screen=contact]) { display: none; }
+    [data-page=contact] .night { display: none; }
+
+    .inside body { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; }
+    .inside main { flex: 1; display: flex; flex-direction: column; }
+    .inside main > * { flex: 1; }
+    .inside .night { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+    .inside section { padding-top: clamp(64px, 9vw, 128px); }
+    .inside .dawn { padding-top: clamp(120px, 14vw, 200px); }
+    .inside .hero { min-height: 0; display: grid; grid-template-columns: 1fr auto; padding: calc(12px + env(safe-area-inset-top)) clamp(16px, 4vw, 48px) 0; background: var(--midnight); }
+    .inside .night { background: linear-gradient(var(--midnight), var(--sapphire) 45%, var(--plum)); }
+    .inside .dawn { background: linear-gradient(var(--midnight), var(--ember) 440px); }
+    .inside #sky, .inside #dial, .inside h1, .inside .lead, .inside #hint { display: none; }
+    .inside .hero > .mark { display: block; justify-self: start; padding: 8px 0; pointer-events: auto; font-family: "Italiana", "Didot", "Bodoni MT", serif; font-size: 1.5rem; line-height: 1.3; color: var(--champagne); text-decoration: none; }
+    .inside #music { grid-area: 1 / 2; margin: 0; padding: 4px 18px; font-size: .8125rem; align-self: center; }
+    .inside nav { grid-column: 1 / -1; padding: 8px 0 0; }
+    nav a[aria-current] { color: var(--champagne); text-decoration: underline; text-decoration-thickness: 1px; }
+    .inside .onward { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-top: 48px; }
+    .onward a { padding: 8px 0; }
+    .ground .onward { justify-content: center; }
+
+    @media (max-width: 819px) {
+      [data-page=top] nav { order: 1; width: auto; display: grid; grid-template-columns: auto auto; column-gap: 40px; padding: 14px 0 0; font-size: 1.0625rem; }
+      [data-page=top] nav a { padding-block: 4px; text-decoration: underline; text-decoration-thickness: 1px; }
+      [data-page=top] #music { order: 2; margin-top: 14px; }
+      [data-page=top] #hint { order: 3; padding: 8px 24px calc(16px + env(safe-area-inset-bottom)); }
+    }
+
+    /* トップから移るときは、渦の中へ進んでいくように見せる */
+    @keyframes dive { to { transform: scale(2.4); opacity: 0; } }
+    .diving::view-transition-old(root) { animation: dive .6s cubic-bezier(.4, 0, .8, .6) both; mix-blend-mode: normal; }
+    .diving::view-transition-new(root) { animation-duration: .5s; animation-delay: .45s; animation-fill-mode: both; mix-blend-mode: normal; }
   </style>
-  <script>if (!location.hash) document.documentElement.classList.add('waiting');</script>
+  <script>
+    // どの画面を開くかを、アドレスの # の後ろで決める
+    const setPage = () => {
+      const name = location.hash.slice(1).replace('company', 'about');
+      const page = ['about', 'service', 'recruit', 'contact'].includes(name) ? name : 'top';
+      document.documentElement.dataset.page = page;
+      document.documentElement.classList.toggle('inside', page !== 'top');
+      return page;
+    };
+    setPage();
+    if (!location.hash) document.documentElement.classList.add('waiting');
+  </script>
+
 </head>
 <body>
   <header class="hero">
@@ -167,7 +217,8 @@
       <button id="enter" type="button">はじめる</button>
       <button id="quiet" type="button">音なしで見る</button>
     </div>
-    <nav aria-label="ページ内の案内">
+    <a class="mark" href="#top" aria-label="Eternal Company トップへ戻る">Eternal Company</a>
+    <nav aria-label="メニュー">
       <a href="#about">私たちについて</a>
       <a href="#service">事業内容</a>
       <a href="#recruit">採用について</a>
@@ -181,7 +232,7 @@
 
   <main>
     <div class="night">
-      <section id="about">
+      <section id="about" data-screen="about">
         <div class="inner split about">
           <h2><span class="phrase">めぐる時代の、</span><br><span class="phrase">動かない星に。</span></h2>
           <div>
@@ -191,42 +242,46 @@
         </div>
       </section>
 
-      <section id="service">
+      <section id="service" data-screen="service">
         <div class="inner split">
           <h2>事業内容</h2>
           <div>
             <h3><span class="phrase">住まいの</span><span class="phrase">トータルサポート</span></h3>
             <p>修理やリフォームなど、建物の工事のご相談をお受けします。何から決めればよいかわからない段階でも、ご相談ください。</p>
+            <p class="onward"><a href="#contact">お問い合わせへ</a><a href="#top">トップへ戻る</a></p>
           </div>
         </div>
       </section>
 
-      <section id="recruit">
+      <section id="recruit" data-screen="recruit">
         <div class="inner split">
           <h2><span class="phrase">長く残るものを、</span><br><span class="phrase">一緒に。</span></h2>
           <div>
             <h3>採用について</h3>
             <p>建設の仕事に関心のある方は、メールでお問い合わせください。仕事の内容や募集の状況をご説明します。</p>
+            <p class="onward"><a href="#contact">お問い合わせへ</a><a href="#top">トップへ戻る</a></p>
           </div>
         </div>
       </section>
 
-      <section id="company">
+      <section id="company" data-screen="about">
         <div class="inner split">
           <h2>会社概要</h2>
           <dl>
             <div><dt>会社名</dt><dd>Eternal Company</dd></div>
             <div><dt>事業内容</dt><dd>住まいの修理、リフォーム</dd></div>
           </dl>
+          <p class="onward"><a href="#contact">お問い合わせへ</a><a href="#top">トップへ戻る</a></p>
         </div>
       </section>
     </div>
 
-    <div class="dawn">
+    <div class="dawn" data-screen="contact">
       <div class="ground" id="contact">
         <h2>お問い合わせ</h2>
         <p class="contact"><span class="phrase">工事のご相談、</span><span class="phrase">採用のお問い合わせは、</span><span class="phrase">メールでお受けします。</span></p>
         <p class="mail"><a href="mailto:eternalcompany.info@gmail.com">eternalcompany<wbr>.info<wbr>@gmail.com</a></p>
+        <p class="onward"><a href="#top">トップへ戻る</a></p>
         <footer><small style="font-size:inherit">&copy; 2026 Eternal Company</small></footer>
       </div>
     </div>
@@ -279,6 +334,7 @@
       // 社名を中心に、線が文字に触れない大きさから描く
       const resize = () => {
         const dpr = Math.min(devicePixelRatio || 1, 3);
+        if (!canvas.clientWidth) return;   // ほかの画面を開いているあいだ
         w = canvas.clientWidth;
         h = canvas.clientHeight;
         const sky = canvas.getBoundingClientRect();
@@ -606,6 +662,42 @@
       resize();
       requestAnimationFrame(frame);
       still.addEventListener('change', () => { start = null; trail = TRAIL; swirl = REST; draw(); requestAnimationFrame(frame); });
+    })();
+
+    // 画面の切り替え。ページは読み直さないので、音楽は鳴り続ける
+    (() => {
+      const root = document.documentElement;
+      const links = [...document.querySelectorAll('nav a')];
+      const name = document.title;
+      const mark = () => {
+        const page = root.dataset.page;
+        for (const a of links) {
+          if (a.hash === '#' + page) a.setAttribute('aria-current', 'page');
+          else a.removeAttribute('aria-current');
+        }
+        const here = links.find(a => a.hash === '#' + page);
+        document.title = here ? `${here.textContent} | Eternal Company` : name;
+      };
+      const show = () => {
+        const page = setPage();
+        mark();
+        scrollTo(0, 0);
+        const heading = document.querySelector(page === 'top' ? 'h1' : `[data-screen=${page}] h2`);
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      };
+      history.scrollRestoration = 'manual';
+      mark();
+
+      let swiped = false;           // 指で戻ったときは、端末側の動きに任せる
+      addEventListener('popstate', e => { swiped = !!e.hasUAVisualTransition; });
+      addEventListener('hashchange', () => {
+        if (root.classList.contains('waiting')) document.getElementById('quiet').click();
+        const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!document.startViewTransition || calm || swiped) return show();
+        root.classList.toggle('diving', root.dataset.page === 'top');
+        document.startViewTransition(show);
+      });
     })();
   </script>
 </body>
